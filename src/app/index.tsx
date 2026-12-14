@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/modules/auth/hooks/useAuth';
 import LoginScreen from '@/modules/auth/ui/LoginScreen';
 import { PastelColors } from '@/shared/theme/pastelColors';
 
 export default function IndexScreen() {
-  const { cargando, usuario } = useAuth();
+  const { cargando, usuario, cerrarSesion } = useAuth();
 
   if (cargando) {
     return (
@@ -17,12 +17,24 @@ export default function IndexScreen() {
     );
   }
 
-  // Si no ha iniciado sesión, abre SIEMPRE el Inicio de Sesión primero
   if (!usuario) {
     return <LoginScreen />;
   }
 
-  // Si ya inició sesión, muestra el panel principal completo
+  const confirmarSalida = () => {
+    Alert.alert('Cerrar sesión', '¿Deseas salir de tu cuenta vecinal?', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Cerrar Sesión',
+        style: 'destructive',
+        onPress: async () => {
+          await cerrarSesion();
+          router.replace('/');
+        },
+      },
+    ]);
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView
@@ -113,8 +125,8 @@ export default function IndexScreen() {
           >
             <Text style={styles.iconoBtn}>🪪</Text>
             <View style={styles.textoWrap}>
-              <Text style={styles.btnTitulo}>Mi Perfil y Huella</Text>
-              <Text style={styles.btnSub}>Configurar acceso biométrico o cerrar sesión</Text>
+              <Text style={styles.btnTitulo}>Mi Perfil, Permisos y Huella</Text>
+              <Text style={styles.btnSub}>Activar huella dactilar y permisos del teléfono</Text>
             </View>
           </TouchableOpacity>
         </View>
@@ -156,6 +168,14 @@ export default function IndexScreen() {
             <Text style={styles.miniTitulo}>Zonas</Text>
           </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          style={styles.btnCerrarSesion}
+          onPress={confirmarSalida}
+        >
+          <Text style={styles.btnCerrarTexto}>🚪 Cerrar Sesión</Text>
+        </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
   );
@@ -315,4 +335,19 @@ const styles = StyleSheet.create({
   },
   miniEmoji: { fontSize: 18 },
   miniTitulo: { fontSize: 13.5, fontWeight: '800', color: PastelColors.textoPrincipal },
+  btnCerrarSesion: {
+    marginTop: 4,
+    backgroundColor: PastelColors.rosa,
+    borderColor: PastelColors.rosaBorde,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderRadius: 16,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
+  btnCerrarTexto: {
+    fontSize: 14.5,
+    fontWeight: '900',
+    color: PastelColors.textoPrincipal,
+  },
 });
