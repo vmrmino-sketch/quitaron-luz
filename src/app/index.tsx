@@ -1,15 +1,30 @@
-import * as Device from 'expo-device';
 import { router } from 'expo-router';
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '@/modules/auth/hooks/useAuth';
+import LoginScreen from '@/modules/auth/ui/LoginScreen';
 import { PastelColors } from '@/shared/theme/pastelColors';
 
-export default function HomeScreen() {
-  const equipo = Device.deviceName || (Device.isDevice ? 'Dispositivo Móvil' : 'Web');
+export default function IndexScreen() {
+  const { cargando, usuario } = useAuth();
 
+  if (cargando) {
+    return (
+      <View style={styles.loader}>
+        <ActivityIndicator size="large" color={PastelColors.textoPrincipal} />
+      </View>
+    );
+  }
+
+  // Si no ha iniciado sesión, abre SIEMPRE el Inicio de Sesión primero
+  if (!usuario) {
+    return <LoginScreen />;
+  }
+
+  // Si ya inició sesión, muestra el panel principal completo
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
@@ -19,15 +34,25 @@ export default function HomeScreen() {
             <Text style={styles.emblemaEmoji}>🏘️</Text>
           </View>
 
-          <Text style={styles.marca}>QUITaronLUZ</Text>
+          <View style={styles.logoCapsula}>
+            <Text style={styles.logoParteOscura}>QUITaron</Text>
+            <View style={styles.logoLuzPill}>
+              <Text style={styles.logoParteLuz}>⚡LUZ</Text>
+            </View>
+          </View>
 
-          <Text style={styles.title}>
-            Bienvenidos A ALERTAR, CHATear y MAPear en tu barrio  
-          </Text>
+          <View style={styles.lemaCard}>
+            <Text style={styles.title}>
+              Bienvenidos A{' '}
+              <Text style={styles.palabraAlertar}>ALERTAR</Text>,{' '}
+              <Text style={styles.palabraChatear}>CHATear</Text> y{' '}
+              <Text style={styles.palabraMapear}>MAPear</Text> en tu barrio
+            </Text>
+          </View>
 
           <View style={styles.badgePastel}>
             <Text style={styles.badgeTexto}>
-              Solanda · Centro Histórico · La Carolina · {equipo}
+              Hola, @{usuario.username || 'vecino'} · Solanda · Centro · Carolina
             </Text>
           </View>
         </View>
@@ -35,37 +60,101 @@ export default function HomeScreen() {
         <View style={styles.centroBotones}>
           <TouchableOpacity
             activeOpacity={0.85}
-            style={[styles.botonPastel, styles.menta, styles.rotIzq]}
+            style={[styles.botonPastel, styles.menta]}
             onPress={() => router.push('/mapa')}
           >
-            <View style={styles.punto} />
+            <Text style={styles.iconoBtn}>🗺️</Text>
             <View style={styles.textoWrap}>
               <Text style={styles.btnTitulo}>Mapa y Consenso 3/3</Text>
               <Text style={styles.btnSub}>Luz, agua y vías en los 3 barrios</Text>
             </View>
-            <Text style={styles.iconoBtn}>🗺️</Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             activeOpacity={0.85}
-            style={[styles.botonPastel, styles.lavanda, styles.rotDer]}
+            style={[styles.botonPastel, styles.durazno]}
+            onPress={() => router.push('/reportar')}
+          >
+            <Text style={styles.iconoBtn}>⚡</Text>
+            <View style={styles.textoWrap}>
+              <Text style={styles.btnTitulo}>Reportar Corte</Text>
+              <Text style={styles.btnSub}>Enviar alerta con GPS y foto</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.botonPastel, styles.lavanda]}
             onPress={() => router.push('/chat-barrio')}
           >
-            <View style={styles.punto} />
+            <Text style={styles.iconoBtn}>💬</Text>
             <View style={styles.textoWrap}>
               <Text style={styles.btnTitulo}>Chat por Barrio</Text>
-              <Text style={styles.btnSub}>Solanda, Centro y Carolina aislados</Text>
+              <Text style={styles.btnSub}>Salas independientes por sector</Text>
             </View>
-            <Text style={styles.iconoBtn}>💬</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.botonPastel, styles.rosa]}
+            onPress={() => router.push('/perifericos' as any)}
+          >
+            <Text style={styles.iconoBtn}>📡</Text>
+            <View style={styles.textoWrap}>
+              <Text style={styles.btnTitulo}>Sensores, Cámara y QR</Text>
+              <Text style={styles.btnSub}>GPS en tiempo real, escáner y huella</Text>
+            </View>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.botonPastel, styles.blanco]}
+            onPress={() => router.push('/perfil')}
+          >
+            <Text style={styles.iconoBtn}>🪪</Text>
+            <View style={styles.textoWrap}>
+              <Text style={styles.btnTitulo}>Mi Perfil y Huella</Text>
+              <Text style={styles.btnSub}>Configurar acceso biométrico o cerrar sesión</Text>
+            </View>
           </TouchableOpacity>
         </View>
 
-        <View style={styles.resumenCard}>
-          <Text style={styles.resumenTitulo}>Red Vecinal Activa</Text>
-          <View style={styles.filaInfo}>
-            <Text style={styles.infoItem}>✅ Reportes validados con 3/3 votos</Text>
-            <Text style={styles.infoItem}>🔒 Salas de chat independientes por sector</Text>
-          </View>
+        <View style={styles.gridSecundario}>
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.miniCard, styles.lavanda]}
+            onPress={() => router.push('/juegos')}
+          >
+            <Text style={styles.miniEmoji}>🎮</Text>
+            <Text style={styles.miniTitulo}>Juegos</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.miniCard, styles.menta]}
+            onPress={() => router.push('/eventos')}
+          >
+            <Text style={styles.miniEmoji}>📅</Text>
+            <Text style={styles.miniTitulo}>Eventos</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.miniCard, styles.durazno]}
+            onPress={() => router.push('/emprende')}
+          >
+            <Text style={styles.miniEmoji}>🛍️</Text>
+            <Text style={styles.miniTitulo}>Emprende</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.miniCard, styles.rosa]}
+            onPress={() => router.push('/zonas')}
+          >
+            <Text style={styles.miniEmoji}>📍</Text>
+            <Text style={styles.miniTitulo}>Zonas</Text>
+          </TouchableOpacity>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -73,52 +162,106 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  loader: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: PastelColors.fondo,
+  },
   container: {
     flex: 1,
     backgroundColor: PastelColors.fondo,
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
     paddingHorizontal: 20,
-    paddingVertical: 24,
-    gap: 22,
+    paddingVertical: 20,
+    gap: 18,
   },
   heroSection: {
     alignItems: 'center',
     gap: 10,
   },
   emblemaPastel: {
-    width: 68,
-    height: 68,
-    borderRadius: 24,
+    width: 66,
+    height: 66,
+    borderRadius: 22,
     backgroundColor: PastelColors.durazno,
     borderWidth: 2,
+    borderBottomWidth: 4.5,
     borderColor: PastelColors.duraznoBorde,
     alignItems: 'center',
     justifyContent: 'center',
-    transform: [{ rotate: '-3deg' }],
   },
   emblemaEmoji: {
     fontSize: 32,
   },
-  marca: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    color: PastelColors.textoSecundario,
+  logoCapsula: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderColor: PastelColors.lavandaBorde,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderRadius: 999,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 4,
+    gap: 6,
+  },
+  logoParteOscura: {
+    fontSize: 15,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+    color: PastelColors.textoPrincipal,
+  },
+  logoLuzPill: {
+    backgroundColor: PastelColors.durazno,
+    borderColor: PastelColors.duraznoBorde,
+    borderWidth: 1.5,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+  },
+  logoParteLuz: {
+    fontSize: 14,
+    fontWeight: '900',
+    letterSpacing: 1.4,
+    color: PastelColors.textoPrincipal,
+  },
+  lemaCard: {
+    backgroundColor: '#FFFFFF',
+    borderColor: PastelColors.lavandaBorde,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
+    borderRadius: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    width: '100%',
   },
   title: {
-    fontSize: 28,
+    fontSize: 21,
     fontWeight: '800',
     textAlign: 'center',
     color: PastelColors.textoPrincipal,
-    lineHeight: 34,
+    lineHeight: 30,
+  },
+  palabraAlertar: {
+    backgroundColor: PastelColors.durazno,
+    fontWeight: '900',
+  },
+  palabraChatear: {
+    backgroundColor: PastelColors.lavanda,
+    fontWeight: '900',
+  },
+  palabraMapear: {
+    backgroundColor: PastelColors.menta,
+    fontWeight: '900',
   },
   badgePastel: {
     backgroundColor: PastelColors.rosa,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: PastelColors.rosaBorde,
@@ -126,61 +269,50 @@ const styles = StyleSheet.create({
   badgeTexto: {
     fontSize: 12,
     color: PastelColors.textoPrincipal,
-    fontWeight: '600',
+    fontWeight: '700',
     textAlign: 'center',
   },
   centroBotones: {
     width: '100%',
-    alignItems: 'center',
-    gap: 16,
+    gap: 11,
   },
   botonPastel: {
-    width: '96%',
+    width: '100%',
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 18,
-    paddingHorizontal: 18,
-    borderTopLeftRadius: 34,
-    borderBottomRightRadius: 34,
-    borderTopRightRadius: 12,
-    borderBottomLeftRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 20,
     borderWidth: 2,
+    borderBottomWidth: 4,
+    gap: 14,
   },
-  rotIzq: { transform: [{ rotate: '-1.5deg' }] },
-  rotDer: { transform: [{ rotate: '1.5deg' }] },
   menta: { backgroundColor: PastelColors.menta, borderColor: PastelColors.mentaBorde },
   lavanda: { backgroundColor: PastelColors.lavanda, borderColor: PastelColors.lavandaBorde },
-  punto: {
-    width: 11,
-    height: 11,
-    borderRadius: 6,
-    backgroundColor: PastelColors.textoPrincipal,
-    opacity: 0.75,
-    marginRight: 12,
-  },
+  durazno: { backgroundColor: PastelColors.durazno, borderColor: PastelColors.duraznoBorde },
+  rosa: { backgroundColor: PastelColors.rosa, borderColor: PastelColors.rosaBorde },
+  blanco: { backgroundColor: '#FFFFFF', borderColor: PastelColors.lavandaBorde },
   textoWrap: { flex: 1 },
-  btnTitulo: { fontSize: 17, fontWeight: '800', color: PastelColors.textoPrincipal },
+  btnTitulo: { fontSize: 16, fontWeight: '800', color: PastelColors.textoPrincipal },
   btnSub: { fontSize: 12, color: PastelColors.textoSecundario, marginTop: 2 },
-  iconoBtn: { fontSize: 24, marginLeft: 8 },
-  resumenCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 24,
+  iconoBtn: { fontSize: 24 },
+  gridSecundario: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  miniCard: {
+    width: '48%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 10,
+    borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#E5DDF7',
-    padding: 16,
+    borderBottomWidth: 3.5,
     gap: 8,
   },
-  resumenTitulo: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: PastelColors.textoPrincipal,
-  },
-  filaInfo: {
-    gap: 4,
-  },
-  infoItem: {
-    fontSize: 12,
-    color: PastelColors.textoSecundario,
-    fontWeight: '500',
-  },
+  miniEmoji: { fontSize: 18 },
+  miniTitulo: { fontSize: 13.5, fontWeight: '800', color: PastelColors.textoPrincipal },
 });
