@@ -1,13 +1,14 @@
-import { useState, useEffect, useRef } from 'react';
-import { Alert, Linking } from 'react-native';
+import * as Battery from 'expo-battery';
 import { useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Accelerometer, Gyroscope } from 'expo-sensors';
-import * as Battery from 'expo-battery';
+import { useEffect, useRef, useState } from 'react';
+import { Alert, Linking } from 'react-native';
 import { ErrorPeriferico, type FotoElegida, type PuntoGps } from '../contratos';
 import { crearDetectorSacudida, interpretarCodigo } from '../logica/perifericosLogica';
 import { perifericosService } from '../servicios/perifericosService';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.15:8000/api';
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL || '';
+const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || '';
 
 export function usePerifericos() {
   const [permisoCamara, pedirPermisoCamara] = useCameraPermissions();
@@ -28,6 +29,8 @@ export function usePerifericos() {
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [ultimoReporteCreado, setUltimoReporteCreado] = useState<{ id: string | number; titulo: string } | null>(null);
+  const [eliminando, setEliminando] = useState(false);
 
   const leerBateria = async () => {
     const nivel = await Battery.getBatteryLevelAsync();
@@ -104,6 +107,7 @@ export function usePerifericos() {
       if (elegida) {
         setFoto(elegida);
         void perifericosService.vibrarExito();
+        Alert.alert('Foto lista', 'Evidencia cargada. Ahora guarda el reporte abajo.');
       }
     } catch (err) {
       if (err instanceof ErrorPeriferico) {
@@ -116,6 +120,33 @@ export function usePerifericos() {
         );
       }
     }
+  };
+
+  const obtenerBarrioIdValido = async (lat: number, lng: number): Promise<string | number> => {
+    const resp = await fetch(`${SUPABASE_URL}/rest/v1/barrios?select=*`, {
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+      },
+    });
+    if (!resp.ok) throw new Error('No se pudo obtener el barrio.');
+    const barrios = await resp.json();
+    if (!Array.isArray(barrios) || barrios.length === 0) {
+      throw new Error('No hay barrios registrados.');
+    }
+
+    let elegido = barrios[0];
+    let menorDist = Infinity;
+    for (const b of barrios) {
+      if (typeof b.latitud === 'number' && typeof b.longitud === 'number') {
+        const d = Math.hypot(b.latitud - lat, b.longitud - lng);
+        if (d < menorDist) {
+          menorDist = d;
+          elegido = b;
+        }
+      }
+    }
+    return elegido.id;
   };
 
   const guardarReporte = async () => {
@@ -138,34 +169,108 @@ export function usePerifericos() {
 
     setEnviando(true);
     try {
-      const resp = await fetch(`${API_URL}/reportes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          titulo: titulo.trim(),
+      const barrioId = await obtenerBarrioIdValido(ubicacion.latitud, ubicacion.longitud);
+      const tituloLimpio = titulo.trim();
+
+      const candidatosEstado = [undefined, 'pendiente', 'activo', 'abierto', 'reportado'];
+      let nuevo: any = null;
+      let ultimoError = '';
+
+      for (const estadoVal of candidatosEstado) {
+        const payload: Record<string, any> = {
+          titulo: tituloLimpio,
           descripcion: descripcion.trim(),
-          estado: 'sin_luz',
+          tipo: 'luz',
           latitud: ubicacion.latitud,
           longitud: ubicacion.longitud,
-          altitud: ubicacion.altitud ?? null,
-        }),
-      });
+          barrio_id: barrioId,
+        };
+        if (estadoVal !== undefined) {
+          payload.estado = estadoVal;
+        }
 
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const resp = await fetch(`${SUPABASE_URL}/rest/v1/reportes`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+            Prefer: 'return=representation',
+          },
+          body: JSON.stringify(payload),
+        });
 
-      await perifericosService.vibrarExito();
-      await perifericosService.notificarLocal(
-        'Reporte registrado en Quitaron Luz',
-        `${titulo.trim()} guardado en Supabase.`
-      );
+        if (resp.ok) {
+          const creados = await resp.json();
+          nuevo = Array.isArray(creados) ? creados[0] : creados;
+          break;
+        }
+        ultimoError = await resp.text();
+        if (!ultimoError.includes('reportes_estado_check')) {
+          throw new Error(ultimoError || `HTTP ${resp.status}`);
+        }
+      }
+
+      if (!nuevo) {
+        throw new Error(ultimoError || 'No se pudo insertar el reporte.');
+      }
+
+      if (nuevo?.id) {
+        setUltimoReporteCreado({ id: nuevo.id, titulo: tituloLimpio });
+      }
+
+      try {
+        await perifericosService.vibrarExito();
+        await perifericosService.notificarLocal(
+          'Reporte registrado en QUITaronLUZ',
+          `${tituloLimpio} guardado.`
+        );
+      } catch {
+        // En Expo Go Android el canal de notificaciones puede lanzar NullPointerException; ignorar
+      }
+
       setTitulo('');
       setDescripcion('');
       setFoto(null);
-      Alert.alert('Éxito', 'Reporte guardado en la base de datos.');
-    } catch {
-      Alert.alert('Error de conexión', `No se pudo conectar con ${API_URL}/reportes`);
+      Alert.alert('Éxito', 'Reporte guardado.');
+    } catch (err: any) {
+      Alert.alert('Error al guardar', err?.message || 'No se pudo guardar el reporte.');
     } finally {
       setEnviando(false);
+    }
+  };
+
+  const eliminarReporteCreado = async () => {
+    if (!ultimoReporteCreado) return;
+    setEliminando(true);
+    try {
+      const resp = await fetch(
+        `${SUPABASE_URL}/rest/v1/reportes?id=eq.${encodeURIComponent(String(ultimoReporteCreado.id))}`,
+        {
+          method: 'DELETE',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+          },
+        }
+      );
+
+      if (!resp.ok) {
+        const detalle = await resp.text();
+        throw new Error(detalle || `HTTP ${resp.status}`);
+      }
+
+      try {
+        await perifericosService.vibrarExito();
+      } catch {
+        // Ignorar si falla vibración
+      }
+      setUltimoReporteCreado(null);
+      Alert.alert('Eliminado', 'El reporte se eliminó en tiempo real.');
+    } catch (err: any) {
+      Alert.alert('Error al eliminar', err?.message || 'No se pudo eliminar el reporte.');
+    } finally {
+      setEliminando(false);
     }
   };
 
@@ -203,6 +308,9 @@ export function usePerifericos() {
     setDescripcion,
     enviando,
     guardarReporte,
+    ultimoReporteCreado,
+    eliminando,
+    eliminarReporteCreado,
     compartir,
   };
 }

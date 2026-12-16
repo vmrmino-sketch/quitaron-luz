@@ -1,15 +1,14 @@
-import React from 'react';
+import { CameraView } from 'expo-camera';
 import {
-  View,
+  Image,
+  Linking,
+  ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
-  StyleSheet,
-  ScrollView,
-  Image,
-  Linking,
+  View,
 } from 'react-native';
-import { CameraView } from 'expo-camera';
 import { usePerifericos } from '../hooks/usePerifericos';
 
 export function PerifericosView() {
@@ -37,6 +36,9 @@ export function PerifericosView() {
     setDescripcion,
     enviando,
     guardarReporte,
+    ultimoReporteCreado,
+    eliminando,
+    eliminarReporteCreado,
     compartir,
   } = usePerifericos();
 
@@ -176,6 +178,20 @@ export function PerifericosView() {
           </Text>
         </TouchableOpacity>
 
+        {ultimoReporteCreado && (
+          <TouchableOpacity
+            style={styles.botonEliminar}
+            disabled={eliminando}
+            onPress={() => void eliminarReporteCreado()}
+          >
+            <Text style={styles.botonEliminarTexto}>
+              {eliminando
+                ? 'Eliminando...'
+                : `🗑️ Eliminar Reporte "${ultimoReporteCreado.titulo}" en Tiempo Real`}
+            </Text>
+          </TouchableOpacity>
+        )}
+
         {ubicacion && titulo.trim() !== '' && (
           <TouchableOpacity style={[styles.botonSec, { marginTop: 8 }]} onPress={compartir}>
             <Text style={styles.botonSecTexto}>Compartir Ubicación</Text>
@@ -198,6 +214,14 @@ const styles = StyleSheet.create({
   chipTexto: { color: '#fff', fontSize: 12, fontWeight: '600' },
   boton: { backgroundColor: '#22c55e', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 6 },
   botonTexto: { color: '#0f172a', fontWeight: 'bold' },
+  botonEliminar: {
+    backgroundColor: '#ef4444',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  botonEliminarTexto: { color: '#ffffff', fontWeight: 'bold', fontSize: 13 },
   botonSec: { flex: 1, backgroundColor: '#334155', padding: 10, borderRadius: 8, alignItems: 'center' },
   botonSecTexto: { color: '#f8fafc', fontWeight: '600', fontSize: 12 },
   preview: { width: '100%', height: 130, borderRadius: 8, marginTop: 10 },
