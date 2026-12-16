@@ -1,5 +1,7 @@
+import { useAuth } from '@/modules/auth/hooks/useAuth';
+import { PastelColors } from '@/shared/theme/pastelColors';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,50 +15,47 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '@/modules/auth/hooks/useAuth';
-import { PastelColors } from '@/shared/theme/pastelColors';
 
 export default function LoginScreen() {
   const {
+    usuario,
     iniciarSesion,
     iniciarConHuella,
     tieneHuellaVinculada,
-    usuarioVinculadoNombre,
-    abrirAjustesSeguridad,
   } = useAuth();
 
   const [identificador, setIdentificador] = useState('');
   const [password, setPassword] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const intentoBiometricoLanzado = useRef(false);
+
+  useEffect(() => {
+    if (usuario) {
+      router.replace('/' as any);
+      return;
+    }
+
+    if (tieneHuellaVinculada && !intentoBiometricoLanzado.current) {
+      intentoBiometricoLanzado.current = true;
+      iniciarConHuella()
+        .then((ok) => {
+          if (ok) {
+            router.replace('/' as any);
+          }
+        })
+        .catch(() => {
+          // Si cancela la huella, puede ingresar con contraseña manualmente
+        });
+    }
+  }, [tieneHuellaVinculada, usuario]);
 
   const manejarLogin = async () => {
     try {
       setEnviando(true);
       await iniciarSesion(identificador, password);
+      router.replace('/' as any);
     } catch (error: any) {
       Alert.alert('No se pudo ingresar', error?.message || 'Verifica tus datos.');
-    } finally {
-      setEnviando(false);
-    }
-  };
-
-  const manejarHuella = async () => {
-    try {
-      setEnviando(true);
-      await iniciarConHuella();
-    } catch (error: any) {
-      if (error?.message === 'NO_ENROLADO') {
-        Alert.alert(
-          'Huella no configurada',
-          'No tienes ninguna huella registrada en este teléfono. ¿Deseas abrir Ajustes de Seguridad?',
-          [
-            { text: 'Cancelar', style: 'cancel' },
-            { text: 'Ir a Ajustes', onPress: () => abrirAjustesSeguridad() },
-          ]
-        );
-        return;
-      }
-      Alert.alert('Ingreso con huella', error?.message || 'No se pudo verificar la huella.');
     } finally {
       setEnviando(false);
     }
@@ -115,19 +114,6 @@ export default function LoginScreen() {
                 <Text style={styles.btnPrincipalTexto}>🔐 Iniciar Sesión</Text>
               )}
             </TouchableOpacity>
-
-            {tieneHuellaVinculada && (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                style={styles.btnHuella}
-                disabled={enviando}
-                onPress={manejarHuella}
-              >
-                <Text style={styles.btnHuellaTexto}>
-                  👆 Ingresar con Huella{usuarioVinculadoNombre ? ` (@${usuarioVinculadoNombre})` : ''}
-                </Text>
-              </TouchableOpacity>
-            )}
           </View>
 
           <TouchableOpacity
@@ -199,16 +185,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   btnPrincipalTexto: { fontSize: 15, fontWeight: '900', color: PastelColors.textoPrincipal },
-  btnHuella: {
-    backgroundColor: PastelColors.lavanda,
-    borderColor: PastelColors.lavandaBorde,
-    borderWidth: 2,
-    borderBottomWidth: 4,
-    borderRadius: 16,
-    paddingVertical: 13,
-    alignItems: 'center',
-  },
-  btnHuellaTexto: { fontSize: 14, fontWeight: '800', color: PastelColors.textoPrincipal },
   linkRegistro: { alignItems: 'center', paddingVertical: 8 },
   linkTexto: { fontSize: 13.5, color: PastelColors.textoSecundario },
   linkNegrita: { fontWeight: '900', color: PastelColors.textoPrincipal },

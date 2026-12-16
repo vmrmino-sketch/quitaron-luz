@@ -1,20 +1,22 @@
+import { SelectorBarrio, useBarrios } from '@/modules/barrios';
+import { PastelColors } from '@/shared/theme/pastelColors';
 import { router } from 'expo-router';
-import { useVideoPlayer, VideoView as RNVideoView } from 'expo-video';
-import React, { useMemo, useRef, useState } from 'react';
+import { VideoView as RNVideoView, useVideoPlayer } from 'expo-video';
+import { useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Modal,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView as RNWebView } from 'react-native-webview';
-import { SelectorBarrio, useBarrios } from '@/modules/barrios';
-import { PastelColors } from '@/shared/theme/pastelColors';
 import { CATEGORIAS_ALERTA } from '../constants/categoriasAlerta';
 import { calcularDuracionTexto, ReporteAlerta, useReportes } from '../hooks/useReportes';
 import { BarraReaccionesAnimadas } from './BarraReaccionesAnimadas';
@@ -48,11 +50,37 @@ export function MapaAlertasScreen() {
     procesando,
     dispositivoId,
     votarSolucionado,
+    editarReporte,
     eliminarReporte,
   } = useReportes(barrioActivo);
 
   const webViewRef = useRef<any>(null);
   const [puntoSeleccionado, setPuntoSeleccionado] = useState<{ lat: number; lng: number } | null>(null);
+  const [reporteEditando, setReporteEditando] = useState<ReporteAlerta | null>(null);
+  const [tituloEdit, setTituloEdit] = useState('');
+  const [descEdit, setDescEdit] = useState('');
+
+  const abrirEdicion = (item: ReporteAlerta) => {
+    setReporteEditando(item);
+    setTituloEdit(item.titulo);
+    setDescEdit(item.descripcion || '');
+  };
+
+  const cerrarEdicion = () => {
+    setReporteEditando(null);
+    setTituloEdit('');
+    setDescEdit('');
+  };
+
+  const guardarEdicionReporte = async () => {
+    if (!reporteEditando) return;
+    const { error } = await editarReporte(reporteEditando.id, tituloEdit, descEdit);
+    if (error) {
+      Alert.alert('Error al editar', error.message);
+      return;
+    }
+    cerrarEdicion();
+  };
 
   const confirmarEliminacion = (id: string, titulo: string) => {
     Alert.alert(
@@ -355,7 +383,8 @@ export function MapaAlertasScreen() {
       </html>
     `;
   }, [barrioActivo, reportes]);
-return (
+
+  return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.seccionHeader}>
@@ -513,6 +542,15 @@ return (
                       <TouchableOpacity
                         activeOpacity={0.75}
                         disabled={procesando}
+                        style={styles.btnEditarDiscreto}
+                        onPress={() => abrirEdicion(item)}
+                      >
+                        <Text style={styles.btnBorrarDiscretoTexto}>✏️</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        disabled={procesando}
                         style={styles.btnBorrarDiscreto}
                         onPress={() => confirmarEliminacion(item.id, item.titulo)}
                       >
@@ -571,6 +609,59 @@ return (
           </View>
         )}
       </ScrollView>
+
+      <Modal
+        visible={Boolean(reporteEditando)}
+        transparent
+        animationType="fade"
+        onRequestClose={cerrarEdicion}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitulo}>✏️ Editar Reporte</Text>
+
+            <Text style={styles.modalLabel}>Título</Text>
+            <TextInput
+              style={styles.modalInput}
+              value={tituloEdit}
+              onChangeText={setTituloEdit}
+              placeholder="Título del reporte"
+              placeholderTextColor="#8B86A3"
+            />
+
+            <Text style={styles.modalLabel}>Descripción</Text>
+            <TextInput
+              style={[styles.modalInput, styles.modalTextarea]}
+              value={descEdit}
+              onChangeText={setDescEdit}
+              placeholder="Detalles adicionales"
+              placeholderTextColor="#8B86A3"
+              multiline
+            />
+
+            <View style={styles.modalBotones}>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                style={styles.btnModalCancelar}
+                onPress={cerrarEdicion}
+              >
+                <Text style={styles.btnModalTexto}>Cancelar</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                disabled={procesando}
+                style={styles.btnModalGuardar}
+                onPress={guardarEdicionReporte}
+              >
+                <Text style={styles.btnModalTexto}>
+                  {procesando ? 'Guardando...' : '💾 Guardar'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -717,6 +808,17 @@ const styles = StyleSheet.create({
   consensoWait: { backgroundColor: 'rgba(255,255,255,0.85)' },
   consensoOk: { backgroundColor: '#FFFFFF' },
   consensoTexto: { fontSize: 11, fontWeight: '800', color: PastelColors.textoPrincipal },
+  btnEditarDiscreto: {
+    width: 30,
+    height: 30,
+    borderRadius: 11,
+    backgroundColor: '#FFF3CD',
+    borderColor: '#F5C96B',
+    borderWidth: 1.2,
+    borderBottomWidth: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   btnBorrarDiscreto: {
     width: 30,
     height: 30,
@@ -768,4 +870,61 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
     paddingLeft: 2,
   },
-}); 
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(61, 53, 86, 0.45)',
+    justifyContent: 'center',
+    padding: 22,
+  },
+  modalCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 24,
+    borderWidth: 2,
+    borderBottomWidth: 5,
+    borderColor: PastelColors.lavandaBorde,
+    padding: 18,
+    gap: 10,
+  },
+  modalTitulo: { fontSize: 16, fontWeight: '900', color: PastelColors.textoPrincipal },
+  modalLabel: { fontSize: 12, fontWeight: '800', color: PastelColors.textoSecundario },
+  modalInput: {
+    backgroundColor: PastelColors.fondo,
+    borderWidth: 1.5,
+    borderColor: PastelColors.lavandaBorde,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: PastelColors.textoPrincipal,
+  },
+  modalTextarea: {
+    minHeight: 80,
+    textAlignVertical: 'top',
+  },
+  modalBotones: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 6,
+  },
+  btnModalCancelar: {
+    flex: 1,
+    backgroundColor: PastelColors.lavanda,
+    borderColor: PastelColors.lavandaBorde,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
+    borderRadius: 14,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  btnModalGuardar: {
+    flex: 1,
+    backgroundColor: PastelColors.menta,
+    borderColor: PastelColors.mentaBorde,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
+    borderRadius: 14,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  btnModalTexto: { fontSize: 13.5, fontWeight: '900', color: PastelColors.textoPrincipal },
+});

@@ -1,18 +1,29 @@
 export const PastelColors = {
-  fondo: '#FAF7FF',
-  tarjeta: '#FFFFFF',
-  textoPrincipal: '#242238',
-  textoSecundario: '#524E6E',
-  menta: '#D8F6EE',
-  mentaBorde: '#8CD8C4',
-  durazno: '#FFE8D6',
-  duraznoBorde: '#F4BA8C',
-  lavanda: '#EAE2FF',
-  lavandaBorde: '#B8A4F5',
-  rosa: '#FFE5EC',
-  rosaBorde: '#F3B6C8',
-  pendienteFondo: '#FFF3CD',
-  pendienteBorde: '#F5C96B',
-  verificadoFondo: '#D4F7DC',
-  verificadoBorde: '#7ED696',
+  // Base neutra mate (piedra suave, cero brillo excesivo)
+  fondo: '#ECEEF2',
+  tarjeta: '#F8F9FB',
+  textoPrincipal: '#1F242D',
+  textoSecundario: '#525B6C',
+
+  // Mapa, Consenso y Servicio Activo (Verde salvia apagado)
+  menta: '#E2ECE7',
+  mentaBorde: '#8AAFA0',
+
+  // Alertas y Cortes de Luz (Ámbar cálido desaturado, nada chillón)
+  durazno: '#F3EAD8',
+  duraznoBorde: '#C8A96E',
+
+  // Chat Vecinal y Navegación (Azul pizarra grisáceo, muy descansado)
+  lavanda: '#E4E8F0',
+  lavandaBorde: '#97A4BD',
+
+  // Perfil, Emprende y Comunidad (Arcilla / Arena suave)
+  rosa: '#EFE6E2',
+  rosaBorde: '#C4A396',
+
+  // Estados de Reporte (Bajo contraste agresivo, lectura cómoda)
+  pendienteFondo: '#F4ECDA',
+  pendienteBorde: '#C9A86A',
+  verificadoFondo: '#E1ECE6',
+  verificadoBorde: '#82A896',
 };

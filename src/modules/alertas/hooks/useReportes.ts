@@ -1,7 +1,7 @@
-import * as Device from 'expo-device';
-import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/core/config/supabase';
 import { BarrioBase } from '@/core/constants/barrios.constants';
+import * as Device from 'expo-device';
+import { useCallback, useEffect, useState } from 'react';
 import { TipoReporte } from '../constants/categoriasAlerta';
 
 export interface ReporteAlerta {
@@ -169,6 +169,35 @@ export function useReportes(barrio?: BarrioBase) {
     return { data, error };
   };
 
+  const editarReporte = async (id: string, titulo: string, descripcion: string) => {
+    const tituloLimpio = titulo.trim();
+    if (!tituloLimpio) {
+      return { error: new Error('El título del reporte no puede quedar vacío.') };
+    }
+
+    setProcesando(true);
+    const { error } = await supabase
+      .from('reportes')
+      .update({
+        titulo: tituloLimpio,
+        descripcion: descripcion.trim(),
+      })
+      .eq('id', id);
+
+    if (!error) {
+      setReportes((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, titulo: tituloLimpio, descripcion: descripcion.trim() }
+            : item
+        )
+      );
+    }
+
+    setProcesando(false);
+    return { error };
+  };
+
   const eliminarReporte = async (id: string) => {
     setProcesando(true);
     const { error } = await supabase.from('reportes').delete().eq('id', id);
@@ -189,6 +218,7 @@ export function useReportes(barrio?: BarrioBase) {
     recargar: cargarReportes,
     reportarOConfirmar,
     votarSolucionado,
+    editarReporte,
     eliminarReporte,
   };
 }

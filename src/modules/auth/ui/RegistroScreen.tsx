@@ -1,5 +1,7 @@
+import { useAuth } from '@/modules/auth/hooks/useAuth';
+import { PastelColors } from '@/shared/theme/pastelColors';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -13,8 +15,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '@/modules/auth/hooks/useAuth';
-import { PastelColors } from '@/shared/theme/pastelColors';
 
 const BARRIOS = ['Solanda', 'Centro Histórico', 'La Carolina'];
 
@@ -29,18 +29,20 @@ export default function RegistroScreen() {
   const [enviando, setEnviando] = useState(false);
 
   const manejarRegistro = async () => {
+    if (password !== confirmar) {
+      Alert.alert('Revisa los datos', 'Las contraseñas no coinciden.');
+      return;
+    }
+
     try {
       setEnviando(true);
-      await registrarCuenta(
-        {
-          nombre,
-          username,
-          email,
-          sector_principal: sectorPrincipal,
-          password,
-        },
-        confirmar
-      );
+      await (registrarCuenta as any)({
+        nombre,
+        username,
+        email,
+        sector_principal: sectorPrincipal,
+        password,
+      });
       router.replace('/');
     } catch (error: any) {
       Alert.alert('Revisa los datos', error?.message || 'No se pudo completar el registro.');

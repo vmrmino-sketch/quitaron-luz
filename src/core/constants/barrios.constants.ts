@@ -1,6 +1,6 @@
 export interface BarrioBase {
-  id: 'solanda' | 'centro-historico' | 'la-carolina';
-  grupoId: 'grupo-solanda' | 'grupo-centro' | 'grupo-carolina';
+  id: string;
+  grupoId: string;
   nombre: string;
   sector: string;
   latitud: number;
@@ -19,8 +19,8 @@ export const BARRIOS_QUITO: BarrioBase[] = [
     latitud: -0.2756,
     longitud: -78.5425,
     radioMetros: 1300,
-    colorPastel: '#D8F6EE',
-    bordePastel: '#8CD8C4',
+    colorPastel: '#E2ECE7',
+    bordePastel: '#8AAFA0',
   },
   {
     id: 'centro-historico',
@@ -30,8 +30,8 @@ export const BARRIOS_QUITO: BarrioBase[] = [
     latitud: -0.2201,
     longitud: -78.5123,
     radioMetros: 1200,
-    colorPastel: '#FFE8D6',
-    bordePastel: '#F4BA8C',
+    colorPastel: '#F3EAD8',
+    bordePastel: '#C8A96E',
   },
   {
     id: 'la-carolina',
@@ -41,7 +41,7 @@ export const BARRIOS_QUITO: BarrioBase[] = [
     latitud: -0.1843,
     longitud: -78.4846,
     radioMetros: 1300,
-    colorPastel: '#EAE2FF',
-    bordePastel: '#B8A4F5',
+    colorPastel: '#E4E8F0',
+    bordePastel: '#97A4BD',
   },
 ];

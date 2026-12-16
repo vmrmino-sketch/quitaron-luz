@@ -1,3 +1,3 @@
-import RegistroScreen from '@/modules/auth/ui/RegistroScreen';
+import LoginScreen from '@/modules/auth/ui/LoginScreen';
 
-export default RegistroScreen;
+export default LoginScreen;

@@ -1,12 +1,12 @@
+import { useAuth } from '@/modules/auth/hooks/useAuth';
+import { PastelColors } from '@/shared/theme/pastelColors';
 import { Camera } from 'expo-camera';
-import * as IntentLauncher from 'expo-intent-launcher';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Linking,
-  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,13 +14,9 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuth } from '@/modules/auth/hooks/useAuth';
-import { PastelColors } from '@/shared/theme/pastelColors';
 
 export default function PerfilScreen() {
-  const auth = useAuth() as any;
-  const { usuario, cerrarSesion, tieneHuellaVinculada } = auth;
-
+  const { usuario, cerrarSesion, desbloqueoBiometricoDisponible } = useAuth();
   const [estadoPermisos, setEstadoPermisos] = useState<string>('Sin verificar');
 
   const solicitarPermisosApp = async () => {
@@ -48,55 +44,6 @@ export default function PerfilScreen() {
       }
     } catch {
       Linking.openSettings();
-    }
-  };
-
-  const abrirAjustesSeguridadHuella = async () => {
-    if (typeof auth.abrirAjustesSeguridad === 'function') {
-      await auth.abrirAjustesSeguridad();
-      return;
-    }
-    if (Platform.OS === 'android') {
-      try {
-        await IntentLauncher.startActivityAsync(
-          IntentLauncher.ActivityAction.SECURITY_SETTINGS
-        );
-        return;
-      } catch {
-        // Fallback a ajustes generales
-      }
-    }
-    Linking.openSettings();
-  };
-
-  const manejarVincularHuella = async () => {
-    try {
-      const fnVincular = auth.vincularHuellaActual || auth.vincularHuella || auth.activarHuella;
-      if (typeof fnVincular === 'function') {
-        await fnVincular();
-        Alert.alert('Huella vinculada', 'Ya puedes iniciar sesión con tu huella dactilar.');
-      } else {
-        await abrirAjustesSeguridadHuella();
-      }
-    } catch (error: any) {
-      Alert.alert(
-        'Configurar huella en el teléfono',
-        error?.message || 'No se detectó huella configurada. ¿Deseas abrir Ajustes de Seguridad?',
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          { text: 'Ir a Ajustes', onPress: abrirAjustesSeguridadHuella },
-        ]
-      );
-    }
-  };
-
-  const manejarDesvincularHuella = async () => {
-    const fnDesvincular = auth.desvincularHuella || auth.desactivarHuella;
-    if (typeof fnDesvincular === 'function') {
-      await fnDesvincular();
-      Alert.alert('Huella desvinculada', 'Se desactivó el ingreso con huella.');
-    } else {
-      await abrirAjustesSeguridadHuella();
     }
   };
 
@@ -138,36 +85,12 @@ export default function PerfilScreen() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.titulo}>👆 Acceso Biométrico (Huella)</Text>
+          <Text style={styles.titulo}>👆 Acceso Biométrico Automático</Text>
           <Text style={styles.sub}>
-            Estado: {tieneHuellaVinculada ? 'Vinculada en este dispositivo' : 'No vinculada'}
+            {desbloqueoBiometricoDisponible
+              ? 'Activo: Al abrir la app se pedirá automáticamente la huella o biometría registrada en tu teléfono.'
+              : 'Tu sesión está guardada en este teléfono. Si tienes huella registrada en el sistema, se usará automáticamente al abrir la app.'}
           </Text>
-
-          {!tieneHuellaVinculada ? (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.btn, styles.lavanda]}
-              onPress={manejarVincularHuella}
-            >
-              <Text style={styles.btnTexto}>👆 Vincular mi Huella Dactilar</Text>
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity
-              activeOpacity={0.85}
-              style={[styles.btn, styles.blanco]}
-              onPress={manejarDesvincularHuella}
-            >
-              <Text style={styles.btnTexto}>Desvincular Huella</Text>
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity
-            activeOpacity={0.85}
-            style={[styles.btn, styles.blanco]}
-            onPress={abrirAjustesSeguridadHuella}
-          >
-            <Text style={styles.btnTexto}>🔐 Ir a Ajustes de Huella / Seguridad</Text>
-          </TouchableOpacity>
         </View>
 
         <TouchableOpacity
@@ -196,7 +119,7 @@ const styles = StyleSheet.create({
   },
   titulo: { fontSize: 16, fontWeight: '900', color: PastelColors.textoPrincipal },
   dato: { fontSize: 14, color: PastelColors.textoPrincipal, fontWeight: '600' },
-  sub: { fontSize: 13, color: PastelColors.textoSecundario },
+  sub: { fontSize: 13, color: PastelColors.textoSecundario, lineHeight: 19 },
   btn: {
     marginTop: 4,
     borderWidth: 2,
@@ -207,9 +130,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   menta: { backgroundColor: PastelColors.menta, borderColor: PastelColors.mentaBorde },
-  lavanda: { backgroundColor: PastelColors.lavanda, borderColor: PastelColors.lavandaBorde },
   durazno: { backgroundColor: PastelColors.durazno, borderColor: PastelColors.duraznoBorde },
   rosa: { backgroundColor: PastelColors.rosa, borderColor: PastelColors.rosaBorde },
-  blanco: { backgroundColor: '#FFFFFF', borderColor: PastelColors.lavandaBorde },
   btnTexto: { fontSize: 14, fontWeight: '900', color: PastelColors.textoPrincipal },
 });
