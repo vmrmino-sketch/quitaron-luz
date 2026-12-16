@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import { SelectorBarrio, useBarrios } from '@/modules/barrios';
+import { PastelColors } from '@/shared/theme/pastelColors';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -12,18 +14,46 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { SelectorBarrio, useBarrios } from '@/modules/barrios';
-import { useChatBarrio } from '../hooks/useChatBarrio';
-import { PastelColors } from '@/shared/theme/pastelColors';
+import { MensajeBarrio, useChatBarrio } from '../hooks/useChatBarrio';
 
 export function ChatBarrioScreen() {
   const { barrios, barrioActivo, seleccionarBarrio } = useBarrios();
-  const { mensajes, cargando, enviando, enviarMensaje } = useChatBarrio(barrioActivo);
-  const [texto, setTexto] = useState('');
+  const {
+    mensajes,
+    cargando,
+    enviando,
+    autorActual,
+    enviarMensaje,
+    editarMensaje,
+    eliminarMensaje,
+  } = useChatBarrio(barrioActivo);
 
-  const handleEnviar = async () => {
+  const [texto, setTexto] = useState('');
+  const [mensajeEditando, setMensajeEditando] = useState<MensajeBarrio | null>(null);
+
+  const iniciarEdicion = (mensaje: MensajeBarrio) => {
+    setMensajeEditando(mensaje);
+    setTexto(mensaje.contenido);
+  };
+
+  const cancelarEdicion = () => {
+    setMensajeEditando(null);
+    setTexto('');
+  };
+
+  const handleEnviarOGuardar = async () => {
     const limpio = texto.trim();
     if (!limpio || enviando) return;
+
+    if (mensajeEditando) {
+      const { error } = await editarMensaje(mensajeEditando, limpio);
+      if (error) {
+        Alert.alert('No se pudo editar', error.message);
+        return;
+      }
+      cancelarEdicion();
+      return;
+    }
 
     const { error } = await enviarMensaje(limpio);
     if (error) {
@@ -32,6 +62,41 @@ export function ChatBarrioScreen() {
     }
 
     setTexto('');
+  };
+
+  const confirmarEliminar = (mensaje: MensajeBarrio) => {
+    Alert.alert(
+      'Eliminar mensaje',
+      '¿Deseas eliminar este mensaje?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Eliminar',
+          style: 'destructive',
+          onPress: async () => {
+            if (mensajeEditando?.id === mensaje.id) {
+              cancelarEdicion();
+            }
+            const { error } = await eliminarMensaje(mensaje);
+            if (error) {
+              Alert.alert('No se pudo eliminar', error.message);
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const abrirOpcionesMensaje = (mensaje: MensajeBarrio) => {
+    Alert.alert('Tu mensaje', 'Elige una acción:', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: '✏️ Editar', onPress: () => iniciarEdicion(mensaje) },
+      {
+        text: '🗑️ Eliminar',
+        style: 'destructive',
+        onPress: () => confirmarEliminar(mensaje),
+      },
+    ]);
   };
 
   return (
@@ -48,7 +113,10 @@ export function ChatBarrioScreen() {
           <SelectorBarrio
             barrios={barrios}
             barrioActivo={barrioActivo}
-            onSelect={seleccionarBarrio}
+            onSelect={(b) => {
+              cancelarEdicion();
+              seleccionarBarrio(b);
+            }}
           />
         </View>
 
@@ -66,31 +134,74 @@ export function ChatBarrioScreen() {
                 Aún no hay mensajes en {barrioActivo.nombre}. ¡Escribe el primero!
               </Text>
             }
-            renderItem={({ item }) => (
-              <View style={styles.burbuja}>
-                <Text style={styles.autor}>{item.autor}</Text>
-                <Text style={styles.contenido}>{item.contenido}</Text>
-              </View>
-            )}
+            renderItem={({ item }) => {
+              const esMio = item.autor === autorActual;
+              const editandoEste = mensajeEditando?.id === item.id;
+              return (
+                <TouchableOpacity
+                  activeOpacity={esMio ? 0.85 : 1}
+                  onLongPress={esMio ? () => abrirOpcionesMensaje(item) : undefined}
+                  style={[styles.burbuja, editandoEste && styles.burbujaEditando]}
+                >
+                  <View style={styles.filaAutor}>
+                    <Text style={styles.autor}>{item.autor}</Text>
+                    {esMio && (
+                      <View style={styles.accionesFila}>
+                        <TouchableOpacity
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          onPress={() => iniciarEdicion(item)}
+                        >
+                          <Text style={styles.iconoAccion}>✏️</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          onPress={() => confirmarEliminar(item)}
+                        >
+                          <Text style={styles.iconoAccion}>🗑️</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={styles.contenido}>{item.contenido}</Text>
+                </TouchableOpacity>
+              );
+            }}
           />
+        )}
+
+        {mensajeEditando && (
+          <View style={styles.barraEdicion}>
+            <Text style={styles.textoEditando} numberOfLines={1}>
+              ✏️ Editando mensaje...
+            </Text>
+            <TouchableOpacity onPress={cancelarEdicion}>
+              <Text style={styles.btnCancelarEdicion}>✕ Cancelar</Text>
+            </TouchableOpacity>
+          </View>
         )}
 
         <View style={styles.inputRow}>
           <TextInput
             style={styles.input}
-            placeholder={`Escribe en ${barrioActivo.nombre}...`}
+            placeholder={
+              mensajeEditando
+                ? 'Edita tu mensaje...'
+                : `Escribe en ${barrioActivo.nombre}...`
+            }
             placeholderTextColor="#8B86A3"
             value={texto}
             onChangeText={setTexto}
-            onSubmitEditing={handleEnviar}
+            onSubmitEditing={handleEnviarOGuardar}
           />
           <TouchableOpacity
             activeOpacity={0.85}
             disabled={enviando}
             style={styles.btnEnviar}
-            onPress={handleEnviar}
+            onPress={handleEnviarOGuardar}
           >
-            <Text style={styles.btnTexto}>{enviando ? '...' : 'Enviar'}</Text>
+            <Text style={styles.btnTexto}>
+              {enviando ? '...' : mensajeEditando ? 'Guardar' : 'Enviar'}
+            </Text>
           </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
@@ -119,8 +230,44 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     gap: 4,
   },
+  burbujaEditando: {
+    borderColor: PastelColors.mentaBorde,
+    borderWidth: 2,
+  },
+  filaAutor: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  accionesFila: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   autor: { fontSize: 11, fontWeight: '800', color: PastelColors.textoSecundario },
+  iconoAccion: { fontSize: 13 },
   contenido: { fontSize: 14, color: PastelColors.textoPrincipal },
+  barraEdicion: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    backgroundColor: PastelColors.durazno,
+    borderTopWidth: 1,
+    borderTopColor: PastelColors.duraznoBorde,
+  },
+  textoEditando: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: PastelColors.textoPrincipal,
+    flex: 1,
+  },
+  btnCancelarEdicion: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: PastelColors.textoPrincipal,
+  },
   inputRow: {
     flexDirection: 'row',
     padding: 12,
